@@ -1,14 +1,44 @@
 # AI Text Processing Workflow with n8n
 
-This is my Module 21 assignment. The idea is to build a small end-to-end system where a user enters their email and some text on a frontend, the frontend sends it to a FastAPI backend, the backend sends it to an n8n workflow, and the n8n workflow uses an AI model to summarize the text, extract key points, save everything in a Google Sheet, and email the result back to the user.
+This is my Module 21 assignment.
 
-I also did the bonus part. The user can paste a website URL instead of typing text. The backend scrapes the page content and sends that to the workflow instead.
+## What it is
 
-## How the whole thing fits together
+A small web app that takes some text from the user and gives them back a summary and 3 key points, both by email and saved in a Google Sheet. The whole thing is glued together with n8n so I do not have to write a long backend that does all the AI calls and the Sheet writes and the SMTP myself. n8n handles all that as a visual workflow.
 
-The user opens the Streamlit frontend in their browser and types in their email and either a block of text or a URL. They hit Submit. The frontend sends a POST request to the FastAPI backend at slash process. The backend generates a unique session id, scrapes the URL if one was provided, and then POSTs the email, text, and session id to the n8n webhook URL. The webhook node in n8n receives the data and the workflow runs the next steps automatically. First it calls Groq through an HTTP Request node to generate a 2 to 4 sentence summary. Then it calls Groq again to extract 3 key points. Then it appends a row to a Google Sheet with the session id, email, original text, summary, and key points. Finally it sends an email to the user with the summary and the key points formatted as HTML.
+There is a frontend (Streamlit) for the user to type in, a backend (FastAPI) that does some preparation work and forwards the request, and then n8n that does the actual heavy lifting.
 
-I picked Groq as the LLM provider instead of OpenAI because Groq has a free tier and uses the same API format as OpenAI, so the same HTTP Request node works with just a URL change.
+## What it does
+
+The user opens the page, types their email address, pastes in some text (or a website URL for the bonus version), and clicks Submit. A few seconds later two things happen.
+
+One, the user gets an email in their inbox with a short summary of the text in 2 to 4 sentences and 3 key points as a numbered list.
+
+Two, a new row appears in a Google Sheet with the session id, the email address, the original text, the summary, and the key points. So there is a permanent log of every request.
+
+If the user picked the URL mode instead of pasting text, the backend fetches that webpage first, strips out the HTML noise like navigation and scripts, and feeds the cleaned text into the same pipeline. So the user can effectively get a summary of any article on the internet just by giving the link.
+
+## How it does it
+
+There are 3 parts that talk to each other.
+
+**Streamlit frontend.** Just a form. Email box, a radio toggle for text or URL, an input field, and a submit button. When the user submits, the frontend packages the inputs into a JSON payload and POSTs it to the backend at `/process`.
+
+**FastAPI backend.** It has one endpoint, `/process`. It validates the email, scrapes the URL if one was given (using requests plus BeautifulSoup to extract clean text from the HTML and truncate it to 6000 characters so the LLM does not choke), generates a unique session id with uuid4, and then forwards everything to the n8n webhook URL. The reason the backend exists at all is to keep the frontend dumb and handle the scraping in Python instead of trying to do it inside n8n.
+
+**n8n workflow.** This is where the chain happens. The workflow has 5 nodes wired in a line:
+
+1. **Webhook** - listens for the POST from the backend.
+2. **AI Summary** (HTTP Request) - sends the text to Groq's chat completions API with a prompt asking for a 2 to 4 sentence summary.
+3. **Key Points Extraction** (HTTP Request) - sends the same text to Groq again with a different prompt asking for exactly 3 key points in a numbered list.
+4. **Google Sheets** - appends a row to the spreadsheet with session_id, email, original_text, summary, key_points. Uses OAuth2 to authenticate.
+5. **Email Send** - sends an HTML email to the user's address through Gmail SMTP (using an App Password). The email shows the session id, the summary, and the key points.
+
+Each node reads from the earlier nodes using n8n expressions like `{{ $('AI Summary').item.json.choices[0].message.content }}` to pull out the relevant data.
+
+I picked Groq as the LLM because they have a free tier and use the same OpenAI-compatible API format, which means the same HTTP Request node works with just a URL change. The model I used is `llama-3.3-70b-versatile`.
+
+The webhook response mode is set to onReceived which means n8n returns immediately after getting the data, instead of making the backend wait for the whole workflow to finish. The user gets the result through email instead of through the HTTP response, which keeps the frontend snappy.
 
 ## Project structure
 
@@ -143,9 +173,11 @@ Ostad_n8n.mp4 is the recorded demo video. demo-video-link.txt just points to it.
 
 The session id is generated using uuid4 and truncated to 12 characters for readability. It is unique enough for this use case.
 
-The webhook response mode is set to onReceived which means n8n returns immediately after receiving the data, instead of waiting for the whole workflow to finish. This way the backend does not block waiting for the AI calls and the sheet write. The user gets the result through the email instead.
-
 The CORS middleware on the backend is set to allow all origins so the frontend can talk to it. In a real production system I would lock this down to specific origins but for this assignment it is fine.
+
+The thing that gave me the most trouble was the Google Sheets OAuth setup. You have to enable both the Sheets API and the Drive API in Google Cloud Console, then create an OAuth client of type Web application with the redirect URI pointing back at the local n8n callback, then add yourself as a test user on the consent screen. Missing any of those steps results in a vague error from n8n.
+
+The second annoying thing was that when I pasted the expression like `={{ ... }}` into the Google Sheets node value fields in the n8n UI, n8n added another `=` in front, making the value `=={{ ... }}`. The whole expression then gets written to the sheet as a literal string starting with `=`, which Google Sheets then tries to interpret as a formula and shows #NAME? or #ERROR! in the cell. The fix is to make sure the field is in Expression mode first, then paste only `{{ ... }}` without the leading `=`, or paste `={{ ... }}` while in Fixed mode and let n8n convert it.
 
 ## Author
 
