@@ -1,7 +1,5 @@
 # AI Text Processing Workflow with n8n
 
-This is my Module 21 assignment.
-
 ## What it is
 
 A small web app that takes some text from the user and gives them back a summary and 3 key points, both by email and saved in a Google Sheet. The whole thing is glued together with n8n so I do not have to write a long backend that does all the AI calls and the Sheet writes and the SMTP myself. n8n handles all that as a visual workflow.
@@ -10,7 +8,7 @@ There is a frontend (Streamlit) for the user to type in, a backend (FastAPI) tha
 
 ## What it does
 
-The user opens the page, types their email address, pastes in some text (or a website URL for the bonus version), and clicks Submit. A few seconds later two things happen.
+The user opens the page, types their email address, pastes in some text (or a website URL), and clicks Submit. A few seconds later two things happen.
 
 One, the user gets an email in their inbox with a short summary of the text in 2 to 4 sentences and 3 key points as a numbered list.
 
@@ -53,7 +51,7 @@ AI_Text_Processing_n8n/
 │   └── .env.example
 ├── workflow.json
 ├── build_workflow.py
-├── Ostad_n8n.mp4
+├── demo.mp4
 ├── README.md
 └── demo-video-link.txt
 ```
@@ -153,7 +151,7 @@ It runs on http://localhost:8501.
 
 Open http://localhost:8501 in the browser. Enter your email. Enter some text or a URL. Click Submit. You should see a success message with a session id. Within a few seconds you should get an email at that address with the summary and key points, and the Google Sheet should have a new row.
 
-## The bonus URL feature
+## The URL mode
 
 In the frontend, switch the input type to Website URL. Paste any URL. The backend will fetch the page, strip out scripts and styles and navigation, and extract the visible text. It also truncates to 6000 characters so the AI does not get overloaded. The truncation limit can be changed via the SCRAPE_MAX_CHARS environment variable in the backend.
 
@@ -167,13 +165,13 @@ workflow.json is the exported n8n workflow with all 5 nodes and their connection
 
 build_workflow.py is the python script I used to generate workflow.json programmatically. The reason I did it this way is that the workflow JSON has a lot of nested structure and writing it by hand in a JSON editor is painful and error prone.
 
-Ostad_n8n.mp4 is the recorded demo video. demo-video-link.txt just points to it.
+demo.mp4 is the recorded demo video. demo-video-link.txt just points to it.
 
 ## Notes
 
 The session id is generated using uuid4 and truncated to 12 characters for readability. It is unique enough for this use case.
 
-The CORS middleware on the backend is set to allow all origins so the frontend can talk to it. In a real production system I would lock this down to specific origins but for this assignment it is fine.
+The CORS middleware on the backend is set to allow all origins so the frontend can talk to it. In a real production system I would lock this down to specific origins.
 
 The thing that gave me the most trouble was the Google Sheets OAuth setup. You have to enable both the Sheets API and the Drive API in Google Cloud Console, then create an OAuth client of type Web application with the redirect URI pointing back at the local n8n callback, then add yourself as a test user on the consent screen. Missing any of those steps results in a vague error from n8n.
 
