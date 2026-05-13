@@ -1,0 +1,5 @@
+Demo video link (Google Drive): https://drive.google.com/file/d/1f5V98RIIKGvUOaFmsU-XGeuz1kWbBS6r/view?usp=sharing
+
+The same video file is also included in this folder as Ostad_n8n.mp4.
+
+It shows the full flow: opening the Streamlit page, submitting text, the n8n workflow executing all five nodes, the Google Sheet getting a new row, and the email arriving in the inbox with the summary and key points.

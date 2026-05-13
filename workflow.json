@@ -1,0 +1,260 @@
+{
+  "name": "AI Text Processing Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-text-processing",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "204316cb-f3b2-4255-b6b8-b1edea0dcdf1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1200,
+        300
+      ],
+      "webhookId": "ai-text-processing"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a concise summarizer. Given a piece of text, write a clear summary in 2 to 4 sentences. Output only the summary text. No preamble, no markdown, no bullet points.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($('Webhook').item.json.body.text) }}\n    }\n  ],\n  \"temperature\": 0.3,\n  \"max_tokens\": 400\n}",
+        "options": {}
+      },
+      "id": "5400a271-252f-42fb-a806-f8dc81906e35",
+      "name": "AI Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -950,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "groq-credential",
+          "name": "Groq API Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Extract exactly 3 key points from the given text. Output them as a numbered list, one point per line, like:\\n1. ...\\n2. ...\\n3. ...\\nNo preamble. No extra commentary.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($('Webhook').item.json.body.text) }}\n    }\n  ],\n  \"temperature\": 0.3,\n  \"max_tokens\": 400\n}",
+        "options": {}
+      },
+      "id": "aa73f86c-802b-485a-9f70-e6375b020cd5",
+      "name": "Key Points Extraction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -700,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "groq-credential",
+          "name": "Groq API Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $('Webhook').item.json.body.session_id }}",
+            "email": "={{ $('Webhook').item.json.body.email }}",
+            "original_text": "={{ $('Webhook').item.json.body.text }}",
+            "summary": "={{ $('AI Summary').item.json.choices[0].message.content }}",
+            "key_points": "={{ $('Key Points Extraction').item.json.choices[0].message.content }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "original_text",
+              "displayName": "original_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "key_points",
+              "displayName": "key_points",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "36ab5cf8-dcda-4baa-9f05-f4c6641c00b3",
+      "name": "Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -450,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-gmail@gmail.com",
+        "toEmail": "={{ $('Webhook').item.json.body.email }}",
+        "subject": "=Your AI Text Processing Result (Session {{ $('Webhook').item.json.body.session_id }})",
+        "emailFormat": "html",
+        "html": "=<html><body style=\"font-family: Arial, sans-serif; line-height: 1.5;\"><h2>Your AI Text Processing Result</h2><p><strong>Session ID:</strong> {{ $('Webhook').item.json.body.session_id }}</p><h3>Summary</h3><p>{{ $('AI Summary').item.json.choices[0].message.content }}</p><h3>Key Points</h3><pre style=\"white-space: pre-wrap; font-family: Arial, sans-serif;\">{{ $('Key Points Extraction').item.json.choices[0].message.content }}</pre><hr><p style=\"color: #888; font-size: 12px;\">Sent automatically by the AI Text Processing Workflow built in n8n.</p></body></html>",
+        "options": {}
+      },
+      "id": "33051731-23ac-418e-9de0-10e9540b1c03",
+      "name": "Email Send",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "smtp-credential",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Summary": {
+      "main": [
+        [
+          {
+            "node": "Key Points Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Key Points Extraction": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Email Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "47c539fa-2aac-4ec0-87de-cb7f78eea46d",
+  "id": "11082daf-ad38-449a-8f1d-8ab96373b82c",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
